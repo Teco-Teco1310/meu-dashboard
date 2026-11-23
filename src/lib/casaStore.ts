@@ -127,12 +127,17 @@ export const tarefasAtivas = (tarefas: CasaTarefa[]) => tarefas.filter((t) => !t
 
 const POLL_MS = 20_000
 
-async function fetchCasa(): Promise<{ ok: boolean; data: CasaData | null }> {
+function authHeader(): string | null {
   const u = getUsername()
   const token = getToken()
-  if (!u || !token) return { ok: false, data: null }
+  return u && token ? `Bearer ${u}:${token}` : null
+}
+
+async function fetchCasa(): Promise<{ ok: boolean; data: CasaData | null }> {
+  const auth = authHeader()
+  if (!auth) return { ok: false, data: null }
   try {
-    const res = await fetch(`/api/casa?u=${encodeURIComponent(u)}&token=${encodeURIComponent(token)}`, { cache: 'no-store' })
+    const res = await fetch('/api/casa', { headers: { Authorization: auth }, cache: 'no-store' })
     if (!res.ok) return { ok: false, data: null }
     const json = await res.json()
     return { ok: true, data: isCasaData(json) ? json : null }
@@ -142,11 +147,13 @@ async function fetchCasa(): Promise<{ ok: boolean; data: CasaData | null }> {
 }
 
 async function pushCasa(data: CasaData): Promise<CasaData | null> {
+  const auth = authHeader()
+  if (!auth) return null
   try {
     const res = await fetch('/api/casa', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: getUsername(), token: getToken(), data }),
+      headers: { 'Content-Type': 'application/json', Authorization: auth },
+      body: JSON.stringify({ data }),
     })
     if (!res.ok) return null
     const json = await res.json()
